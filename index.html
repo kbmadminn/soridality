@@ -27,6 +27,7 @@ th,td{border:1px solid #ddd;padding:7px;font-size:13px;text-align:center}
 @media(max-width:750px){.layout{flex-direction:column}.side{width:100%}}
 #loginBox{max-width:480px;margin:40px auto;background:rgba(255,255,255,0.92);border-radius:16px;overflow:hidden}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <div id="loginBox">
@@ -40,10 +41,39 @@ th,td{border:1px solid #ddd;padding:7px;font-size:13px;text-align:center}
 </div>
 <div id="main" style="display:none">
 <div class="topbar"><div><b>M-KOBA V2</b> • FY <b id="fyLabel"></b> • <b id="who"></b></div>
-<div><button class="B" onclick="downloadBackup()">💾 BACKUP</button><button class="R" onclick="toka()">🚪 LOG OUT</button></div></div>
+<div><button class="B" onclick="testServer()">🧪 TEST SERVER</button><button class="B" onclick="downloadBackup()">💾 BACKUP</button><button class="R" onclick="toka()">🚪 LOG OUT</button></div></div>
 <div class="layout"><div class="side"><h3>📂 MENU</h3><div id="sideMenu"></div></div><div class="main"><div id="app"></div></div></div>
 </div>
 <script>
+var SUPABASE_URL='https://nlbkflqlmurwxkpitgnz.supabase.co';
+var SUPABASE_KEY='sb_publishable_1GppRD7SuCP2ViynLWTt1Q_pDzDwk14';
+var _sb=null;
+try{ if(window.supabase){ _sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY); } }catch(e){ _sb=null; }
+async function supaUpsert(){
+if(!_sb) throw new Error('Supabase haijapakiwa - angalia internet');
+var r=await _sb.from('mkoba_data').upsert({id:1,data:DB},[STRIPPED] new Error(r.error.message);
+return r;
+}
+async function supaSelect(){
+if(!_sb) return null;
+var r=await _sb.from('mkoba_data').select('data').eq('id',1).maybeSingle();
+if(r.error) return null;
+return r.data ? r.data.data : null;
+}
+async function testServer(){
+try{ await supaUpsert(); alert('✅ IMESHIKA SERVER!'); }
+catch(e){ alert('❌ HAIJASHIKA: '+e.message); }
+}
+async function loadFromServer(){
+try{
+var cl=await supaSelect();
+if(cl && Object.keys(cl).length>2){
+var lt=DB._updatedAt||0; var ct=cl._updatedAt||0;
+if(ct>lt){ DB=cl; localStorage.setItem('MKOBA_V2',JSON.stringify(DB)); }
+}
+}catch(e){}
+}
+loadFromServer();
 var MONTHS=['Okt','Nov','Des','Jan','Feb','Mac','Apr','Mei','Jun','Jul','Ago','Sep'];
 var MONTH_KEYS=['10','11','12','01','02','03','04','05','06','07','08','09'];
 var DB=JSON.parse(localStorage.getItem('MKOBA_V2')||'{}');
@@ -59,7 +89,11 @@ if(!DB.fines) DB.fines=[];
 if(!DB.users) DB.users=[{u:'admin',p:'1234',role:'Admin',name:'Admin'}];
 if(!DB.nextId) DB.nextId=1;
 var CUR=null;
-function save(){ DB._updatedAt=Date.now(); localStorage.setItem('MKOBA_V2',JSON.stringify(DB)); }
+function save(){
+DB._updatedAt=Date.now();
+localStorage.setItem('MKOBA_V2',JSON.stringify(DB));
+setTimeout(async function(){ try{ await supaUpsert(); }catch(e){} },700);
+}
 function F(n){ return Number(n||0).toLocaleString('en-US'); }
 function esc(s){ return String(s||'').replace(/</g,'&lt;'); }
 function today(){ var d=new Date(),mm=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0'); return d.getFullYear()+'-'+mm+'-'+dd; }
@@ -90,15 +124,10 @@ return {hisa:h,fine:f,loan:l,paid:p,loanBal:l-p,exp:e,form:fo,cash:h+f+p+fo-l-e}
 function ingia(){
 var u=val('u').toLowerCase();
 var p=val('p');
-if(u==='admin' && p==='1234'){
-CUR={u:'admin',p:'1234',role:'Admin',name:'Admin'};
-fungua();
-return;
-}
+if(u==='admin' && p==='1234'){ CUR={u:'admin',p:'1234',role:'Admin',name:'Admin'}; fungua(); return; }
 var f=DB.users.find(function(x){ return x.u===u && x.p===p; });
 if(!f){ document.getElementById('msg').innerText='Username au Password sio sahihi! Tumia admin / 1234'; return; }
-CUR=f;
-fungua();
+CUR=f; fungua();
 }
 function toka(){ CUR=null; location.reload(); }
 function fungua(){
@@ -106,8 +135,7 @@ document.getElementById('loginBox').style.display='none';
 document.getElementById('main').style.display='block';
 document.getElementById('who').innerText=CUR.name+' ('+CUR.role+')';
 document.getElementById('fyLabel').innerText=DB.fy;
-renderMenu();
-show('dash');
+renderMenu(); show('dash');
 }
 function renderMenu(){
 var items=[['dash','🏠 DASHBOARD'],['members','👥 Wanachama'],['cats','🏷 Jamii'],['contrib','💰 Michango'],['contribTable','📊 Table - Mwaka Mzima'],['loans','💸 Mikopo'],['repay','💵 Marejesho'],['fines','⚠ Fine'],['exp','➖ Matumizi'],['formInc','➕ Mapato ya Form'],['balance','⚖ Balance'],['users','👥 Multi User']];
