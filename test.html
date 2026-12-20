@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>TEST BUTTON</title></head>
+<body style="text-align:center;padding:50px;font-family:Arial">
+<h1>TEST BUTTON</h1>
+<input id="u" placeholder="Username"><br><br>
+<input id="p" type="password" placeholder="Password"><br><br>
+<button style="padding:15px;background:green;color:white;font-weight:bold;border:none;border-radius:10px" onclick="ingia()">INGIA →</button>
+<p id="msg"></p>
+<script>
+function ingia(){
+var u=document.getElementById('u').value;
+var p=document.getElementById('p').value;
+alert('Button inafanya kazi! U: '+u+' P: '+p);
+document.getElementById('msg').innerText='Button imefanya kazi! U='+u;
+}
+</script>
+</body>
+</html>
