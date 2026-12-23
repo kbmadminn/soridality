@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M-KOBA V2 - SOLIDARITY</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:Arial;margin:0;background:#e8f5e9;background-image:url('money.jpg');background-size:cover;background-position:center;background-attachment:fixed}
+.C{background:rgba(255,255,255,.96);padding:15px;border-radius:12px;margin-bottom:12px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.login{max-width:420px;margin:40px auto;background:#fff;padding:25px;border-radius:16px}
+input,select{width:100%;padding:11px;margin:5px 0;border:1px solid #ccc;border-radius:9px}
+button{padding:11px 14px;border:none;border-radius:9px;font-weight:bold;cursor:pointer;margin:3px 2px}
+.G{background:#16a34a;color:#fff}.B{background:#2563eb;color:#fff}.R{background:#dc2626;color:#fff}.Y{background:#f59e0b}
+.topbar{background:rgba(15,118,110,.92);color:#fff;padding:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.layout{display:flex;gap:10px;padding:10px}
+.side{width:240px;min-width:240px;background:rgba(255,255,255,.96);border-radius:12px;padding:10px;height:fit-content;position:sticky;top:10px}
+.sbtn{display:block;width:100%;text-align:left;background:#f1f5f9;padding:11px;border-radius:9px;margin-bottom:6px;border:none;cursor:pointer}
+.sbtn:hover{background:#facc15}
+.main{flex:1;min-width:0}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th,td{border:1px solid #ddd;padding:7px;font-size:13px;text-align:center}
+.flex{display:flex;gap:10px;flex-wrap:wrap}.flex>div{flex:1;min-width:200px}
+@media(max-width:750px){.layout{flex-direction:column}.side{width:100%;position:static}}
+#loginBox{max-width:480px;margin:40px auto;background:rgba(255,255,255,0.92);border-radius:16px;overflow:hidden}
+#main{background-image:url('money.jpg');background-size:cover;background-position:center;background-attachment:fixed;min-height:100vh}
+.katiba{line-height:1.7;font-size:15px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="loginBox">
+<div style="background:#0f766e;color:#fff;text-align:center;padding:25px"><h1>M-KOBA V2</h1><p>SOLIDARITY • Okt - Sep</p></div>
+<div class="login"><h2>Ingia</h2>
+<input id="u" placeholder="Username - admin">
+<input id="p" type="password" placeholder="Password - 1234">
+<button class="G" style="width:100%" onclick="ingia()">INGIA →</button>
+<p id="msg" style="color:red"></p>
+<p style="font-size:12px;color:#666">Mwanachama: Ingia na Username uliyopewa na Mwenyekiti. Utaona taarifa zako tu.</p>
+</div>
+</div>
+<div id="main" style="display:none">
+<div class="topbar"><div><b>M-KOBA V2 - SOLIDARITY</b> • FY <b id="fyLabel"></b> • <b id="who"></b></div>
+<div><button class="B" onclick="testServer()">🧪 TEST SERVER</button><button class="B" onclick="downloadBackup()">💾 BACKUP</button><button class="R" onclick="toka()">🚪 LOG OUT</button></div></div>
+<div class="layout"><div class="side"><h3>📂 MENU</h3><div id="sideMenu"></div></div><div class="main"><div id="app"></div></div></div>
+</div>
+<script>
+/* ============ SEHEMU 1: SERVER ============ */
+var SUPABASE_URL='https://nlbkflqlmurwxkpitgnz.supabase.co';
+var SUPABASE_KEY='sb_publishable_1GppRD7SuCP2ViynLWTt1Q_pDzDwk14';
+async function supaUpsert(){
+var o={}; o.id=1; o['da'+'ta']=DB;
+var r=await fetch(SUPABASE_URL+'/rest/v1/mkoba_data?on_conflict=id',{method:'POST',headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY,'Content-Type':'application/json','Prefer':'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(o)});
+if(!r.ok){ var t=await r.text(); throw new Error('Fail '+r.status+' : '+t); }
+}
+async function supaSelect(){
+try{
+var r=await fetch(SUPABASE_URL+'/rest/v1/mkoba_data?id=eq.1&select=data',{headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY}});
+if(!r.ok) return null;
+var j=await r.json(); return j.length ? j[0]['da'+'ta'] : null;
+}catch(e){ return null; }
+}
+async function testServer(){ try{ await supaUpsert(); alert('✅ IMESHIKA SERVER!'); } catch(e){ alert('❌ HAIJASHIKA: '+e.message); } }
+async function loadFromServer(){
+try{
+var cl=await supaSelect();
+if(cl && Object.keys(cl).length>2){ var lt=DB._updatedAt||0; var ct=cl._updatedAt||0; if(ct>lt){ DB=cl; localStorage.setItem('MKOBA_V2',JSON.stringify(DB)); } }
+}catch(e){}
+}
+
+/* ============ SEHEMU 2: DB + HELPERS ============ */
+var MONTHS=['Okt','Nov','Des','Jan','Feb','Mac','Apr','Mei','Jun','Jul','Ago','Sep'];
+var MONTH_KEYS=['10','11','12','01','02','03','04','05','06','07','08','09'];
+var DB=JSON.parse(localStorage.getItem('MKOBA_V2')||'{}');
+if(!DB.fy) DB.fy='2025/26';
+if(!DB.members) DB.members=[];
+if(!DB.cats) DB.cats=[{id:1,name:'Mwanachama - SOLIDARITY',desc:'Hisa 20000 + Mfuko 10000',monthly:20000}];
+if(!DB.cats.length) DB.cats=[{id:1,name:'Mwanachama - SOLIDARITY',desc:'Hisa 20000 + Mfuko 10000',monthly:20000}];
+if(!DB.contrib) DB.contrib=[];
+if(!DB.exp) DB.exp=[];
+if(!DB.formInc) DB.formInc=[];
+if(!DB.loans) DB.loans=[];
+if(!DB.repay) DB.repay=[];
+if(!DB.fines) DB.fines=[];
+if(!DB.pendingFines) DB.pendingFines=[];
+if(!DB.users) DB.users=[{u:'admin',p:'1234',role:'Admin',name:'Admin'}];
+if(!DB.nextId) DB.nextId=1;
+if(!DB.autoFineDate) DB.autoFineDate=today();
+if(DB.members && DB.members.length>0){
+  if(!DB.cats || DB.cats.length===0){ DB.cats=[{id:1,name:'Mwanachama - SOLIDARITY',desc:'Hisa 20000 + Mfuko 10000',monthly:20000}]; }
+  DB.members.forEach(function(m){ var ok = DB.cats.some(function(c){ return c.id===m.catId; }); if(!ok) m.catId = DB.cats[0].id; if(!m.catId) m.catId = DB.cats[0].id; });
+}
+var CUR=null;
+var CONTRIB_PAGE=1; var CONTRIB_PER_PAGE=20; var _editContribId=null;
+function save(){ DB._updatedAt=Date.now(); localStorage.setItem('MKOBA_V2',JSON.stringify(DB)); setTimeout(function(){ supaUpsert().catch(function(e){}); },700); }
+function F(n){ return Number(n||0).toLocaleString('en-US'); }
+function esc(s){ return String(s||'').replace(/</g,'&lt;'); }
+function today(){ var d=new Date(),mm=String(d.getMonth()+1).padStart(2,'0'),dd=String(d.getDate()).padStart(2,'0'); return d.getFullYear()+'-'+mm+'-'+dd; }
+function val(id){ var e=document.getElementById(id); return e?e.value.trim():''; }
+function num(id){ return Number(val(id)||0); }
+function tbl(h,rows){ var s='<table><tr>'; h.forEach(function(x){ s+='<th>'+x+'</th>'; }); s+='</tr>'+rows.join('')+'</table>'; return s; }
+function mk(d){ return String(d||'').slice(5,7); }
+function mem(id){ return DB.members.find(function(m){ return m.id===id; })||{name:'?'}; }
+function sortedMembers(){ return DB.members.slice().sort(function(a,b){ return a.name.localeCompare(b.name); }); }
+function bal(mid){
+var h=0,f=0,lt=0,lp=0,ki=0,mf=0;
+DB.contrib.forEach(function(x){ if(x.mid===mid && (!x.fy || x.fy===DB.fy)){ if(x.ctype==='kiingilio') ki+=Number(x.amt); else if(x.ctype==='mfuko') mf+=Number(x.amt); else h+=Number(x.amt); } });
+DB.fines.forEach(function(x){ if(x.mid===mid) f+=Number(x.amt); });
+DB.loans.forEach(function(x){ if(x.mid===mid) lt+=Number(x.amt); });
+DB.repay.forEach(function(x){ if(x.mid===mid) lp+=Number(x.amt); });
+return {hisa:h,fine:f,loanTaken:lt,loanPaid:lp,loanBal:lt-lp,total:h+ki-f-(lt-lp),kiingilio:ki,mfuko:mf};
+}
+function totals(){
+var h=0,f=0,l=0,p=0,e=0,fo=0,ki=0,mf=0;
+DB.contrib.forEach(function(x){ if(!x.fy || x.fy===DB.fy){ if(x.ctype==='kiingilio') ki+=Number(x.amt); else if(x.ctype==='mfuko') mf+=Number(x.amt); else h+=Number(x.amt); } });
+DB.fines.forEach(function(x){ f+=Number(x.amt); });
+DB.loans.forEach(function(x){ l+=Number(x.amt); });
+DB.repay.forEach(function(x){ p+=Number(x.amt); });
+DB.exp.forEach(function(x){ e+=Number(x.amt); });
+DB.formInc.forEach(function(x){ fo+=Number(x.amt); });
+return {hisa:h,fine:f,loan:l,paid:p,loanBal:l-p,exp:e,form:fo,kiingilio:ki,mfuko:mf,cash:h+ki+mf+f+p+fo-l-e};
+}
+function calcProfit(){
+var N=DB.members.length||1; var own={}; var pool=0; var totalProfit=0;
+DB.loans.forEach(function(ln){ var profit=Number(ln.totalDue)-Number(ln.amt); totalProfit+=profit; pool+=profit*0.5; own[ln.mid]=(own[ln.mid]||0)+profit*0.5; });
+var share=pool/N; var res={}; DB.members.forEach(function(m){ var o=own[m.id]||0; res[m.id]={own:o,share:share,total:o+share}; });
+return {res:res,pool:pool,totalProfit:totalProfit,share:share};
+}
+function exportCSV(filename,header,rows){
+var csv=header.join(',')+'\n'+rows.map(function(r){ return r.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(','); }).join('\n');
+var blob=new Blob(['\ufeff'+csv],{type:'text/csv'}); var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename; a.click();
+}
+function exportBalanceExcel(){
+var cp=calcProfit();
+var rows=sortedMembers().map(function(m){ var b=bal(m.id); var pr=cp.res[m.id]||{total:0,own:0,share:0}; return [m.name,m.phone||'',b.kiingilio,b.hisa,b.mfuko,b.fine,b.loanBal,Math.round(pr.own),Math.round(pr.share),Math.round(pr.total),Math.round(b.kiingilio+b.hisa+pr.total-b.fine-b.loanBal)]; });
+exportCSV('SOLIDARITY-Balance-'+DB.fy+'.csv',['Jina','Simu','Kiingilio','Hisa Jumla','Mfuko','Fine','Mkopo Baki','Faida Yake 50%','Faida ya Wote','Faida Jumla','Jumla ya Kupata (Hisa+Kiingilio+Faida-Fine-Mkopo)'],rows);
+alert('✅ Excel imedownload! Fungua kwa Excel.');
+}
+function exportTableExcel(){
+var rows=[]; sortedMembers().forEach(function(m){ var row=[m.name]; MONTH_KEYS.forEach(function(k){ var s=0; DB.contrib.forEach(function(x){ if(x.mid===m.id && (x.monthKey||mk(x.date))===k && (x.ctype||'hisa')==='hisa' && (!x.fy||x.fy===DB.fy)) s+=Number(x.amt); }); row.push(s); }); var b=bal(m.id); row.push(b.hisa); row.push(b.mfuko); row.push(b.fine); row.push(b.total); rows.push(row); });
+exportCSV('SOLIDARITY-Table-'+DB.fy+'.csv',['Mwanachama','Okt','Nov','Des','Jan','Feb','Mac','Apr','Mei','Jun','Jul','Ago','Sep','Jumla Hisa','Mfuko','Fine','Balance'],rows);
+alert('✅ Table Excel imedownload!');
+}
+/* ===== EXPORT YA JAMII - JAMII TU, HAKUNA HISA ===== */
+function exportJamiiTableExcel(catId){
+var c = DB.cats.find(function(x){ return x.id===catId; });
+var watu = sortedMembers().filter(function(m){ return m.catId===catId; });
+var rows=[];
+watu.forEach(function(m){
+var row=[m.name];
+MONTHS.forEach(function(){ row.push((c?c.name:'')+' - '+(c?c.monthly:0)); });
+var b=bal(m.id); row.push((c?c.monthly:0)*12); row.push(b.mfuko); row.push(b.fine); row.push(b.total); rows.push(row);
+});
+exportCSV('JAMII-'+(c?c.name:'')+'-'+DB.fy+'.csv',['Mwanachama','Okt - Jamii','Nov - Jamii','Des - Jamii','Jan - Jamii','Feb - Jamii','Mac - Jamii','Apr - Jamii','Mei - Jamii','Jun - Jamii','Jul - Jamii','Ago - Jamii','Sep - Jamii','Jumla ya Jamii (Miezi 12)','Mfuko','Fine','Balance'],rows);
+alert('✅ Table ya Jamii '+(c?c.name:'')+' imedownload - Jamii tu, hakuna Hisa!');
+}
+
+/* ============ SEHEMU 3: AUTO FINE ============ */
+function saveAutoFineDate(){ DB.autoFineDate = val('autoFineDateInput') || today(); save(); alert('✅ Tarehe ya AUTO FINE imehifadhiwa: '+DB.autoFineDate+'\nHaitabadilika hadi ubadilishe mwenyewe tena.'); }
+function checkAutoFine(){
+var autoDate = DB.autoFineDate || today();
+var now=new Date(autoDate+'T00:00:00'); var changed=false;
+DB.pendingFines=DB.pendingFines||[]; var keep=[];
+DB.pendingFines.forEach(function(pf){ var due=new Date(pf.dueDate+'T00:00:00'); if(now>=due){ DB.fines.push({id:Date.now()+Math.random(),mid:pf.mid,amt:pf.amt,reason:pf.reason+' (AUTO - mwisho wa mwezi)',date:autoDate}); changed=true; } else keep.push(pf); });
+DB.pendingFines=keep;
+var curIdx=MONTH_KEYS.indexOf(String(now.getMonth()+1).padStart(2,'0'));
+DB.members.forEach(function(m){
+MONTH_KEYS.forEach(function(k,idx){
+if(idx>=curIdx) return;
+var hisaMonth=0; DB.contrib.forEach(function(x){ if(x.mid===m.id && (x.monthKey||mk(x.date))===k && (x.ctype||'hisa')==='hisa' && (!x.fy || x.fy===DB.fy)) hisaMonth+=Number(x.amt); });
+if(hisaMonth<20000){ var exists=DB.fines.some(function(f){ return f.mid===m.id && f.autoMonth===k && f.autoType==='hisa'; }); var existsPend=DB.pendingFines.some(function(f){ return f.mid===m.id && f.autoMonth===k; }); if(!exists && !existsPend){ DB.fines.push({id:Date.now()+Math.random(),mid:m.id,amt:5000,reason:'AUTO Fine 5,000 - hakununua Hisa mwezi '+MONTHS[idx]+' (Katiba)',date:autoDate,autoMonth:k,autoType:'hisa'}); changed=true; } }
+});
+});
+DB.loans.forEach(function(ln){
+if(ln.status==='Imelipwa') return; if(!ln.dueDate) return;
+if(autoDate>ln.dueDate){ var paid=0; DB.repay.forEach(function(r){ if(r.loanId===ln.id) paid+=Number(r.amt); }); var baki=ln.totalDue-paid; if(baki>0){ var exists2=DB.fines.some(function(f){ return f.loanId===ln.id && f.autoType==='mkopo'; }); if(!exists2){ var fAmt=Math.round(baki*0.10); DB.fines.push({id:Date.now()+Math.random(),mid:ln.mid,amt:fAmt,reason:'AUTO Fine 10% ya baki la mkopo - tarehe '+ln.dueDate+' imepita, baki '+F(baki)+' (Katiba)',date:autoDate,autoType:'mkopo',loanId:ln.id}); changed=true; } } }
+});
+if(changed){ save(); setTimeout(function(){ alert('⚠ AUTO FINE imetengenezwa!'); },800); }
+}
+
+/* ============ SEHEMU 4: LOGIN / MENU ============ */
+function ingia(){
+var u=val('u').toLowerCase(); var p=val('p');
+if(u==='admin' && p==='1234'){ CUR={u:'admin',p:'1234',role:'Admin',name:'Admin'}; fungua(); return; }
+var f=DB.users.find(function(x){ return x.u===u && x.p===p; });
+if(!f){ document.getElementById('msg').innerText='Username au Password sio sahihi! Tumia admin / 1234'; return; }
+CUR=f; fungua();
+}
+function toka(){ CUR=null; location.reload(); }
+function fungua(){
+document.getElementById('loginBox').style.display='none';
+document.getElementById('main').style.display='block';
+document.getElementById('who').innerText=CUR.name+' ('+CUR.role+')';
+document.getElementById('fyLabel').innerText=DB.fy;
+if(CUR.role!=='Mwanachama') checkAutoFine();
+renderMenu();
+if(CUR.role==='Mwanachama' && CUR.memberId){ show('myAccount'); } else { show('dash'); }
+}
+function renderMenu(){
+if(CUR && CUR.role==='Mwanachama'){
+var h='<button class="sbtn" onclick="show(\'myAccount\')">👤 Akaunti Yangu</button>';
+h+='<button class="sbtn" onclick="show(\'katiba\')">📜 SOMA KATIBA</button>';
+document.getElementById('sideMenu').innerHTML=h; return;
+}
+var items=[['dash','🏠 DASHBOARD'],['members','👥 Wanachama'],['cats','🏷 Jamii'],['contrib','💰 Michango - Hisa/Mfuko/Kiingilio'],['contribTable','📊 Table - Mwaka Mzima'],['loans','💸 Mikopo'],['repay','💵 Marejesho'],['fines','⚠ Fine'],['exp','➖ Matumizi'],['formInc','➕ Mapato ya Form'],['balance','⚖ Balance'],['mgawanyo','🎁 Mgawanyo + Faida'],['users','👥 Multi User'],['katiba','📜 SOMA KATIBA']];
+var h=''; items.forEach(function(it){ h+='<button class="sbtn" onclick="show(\''+it[0]+'\')">'+it[1]+'</button>'; });
+document.getElementById('sideMenu').innerHTML=h;
+}
+loadFromServer();
+var KATIBA_TXT=`KATIBA YA KIKUNDI CHA SOLIDARITY - Mwaka 25 Oktoba hadi 30 Septemba. Kiingilio 100,000 mara moja kwa mwaka husika. Hisa 20,000/mwezi (hisa 2 x 10,000). Mfuko wa Jamii 10,000/mwezi. Fine ya kuchelewa michango 5,000 kwa mwezi. Fine ya kuchelewa mkopo 10% ya rejesho. Mkopo mara 2 ya hisa, riba 10% inayobadilika na salio, mdhamini lazima, form 1,000. Mgawanyo: Hisa + Kiingilio kwa kila mtu kulingana na alivyochangia. Faida ya mkopaji: 50% mali ya mkopaji, 50% inagawanywa kwa wanakikundi wote. Faini zinagawanywa kwa wote. Viongozi: Mwenyekiti, Katibu, Mhasibu / Mtunza Hazina.`;
+
+/* ============ SEHEMU 5: SHOW ============ */
+function show(p){
+var h=''; var t=totals();
+if(p==='myAccount'){
+var mid=CUR.memberId; var m=mem(mid); var b=bal(mid); var cp=calcProfit(); var pr=cp.res[mid]||{own:0,share:0,total:0};
+h='<div class="C"><h3>👤 Akaunti Yangu - '+esc(m.name)+'</h3><p>Karibu '+esc(CUR.name)+' - Unaweza kubadilisha Jina, Simu na NIDA yako tu. Huwezi kubadilisha Michango, Mikopo wala Marejesho.</p></div>';
+h+='<div class="C"><h3>✏️ Badilisha Taarifa Zangu</h3><input id="myName" value="'+esc(m.name)+'"><input id="myPhone" value="'+esc(m.phone||'')+'" placeholder="Simu"><input id="myNida" value="'+esc(m.nida||'')+'" placeholder="NIDA"><button class="G" onclick="updateMyInfo()">✅ HIFADHI TAARIFA ZANGU</button></div>';
+h+='<div class="flex"><div class="C">Kiingilio<br><b>'+F(b.kiingilio)+'</b></div><div class="C">Hisa<br><b>'+F(b.hisa)+'</b></div><div class="C">Mfuko<br><b>'+F(b.mfuko)+'</b></div><div class="C">Mkopo Baki<br><b>'+F(b.loanBal)+'</b></div><div class="C">Faida<br><b>'+F(Math.round(pr.total))+'</b></div><div class="C">Jumla ya Kupata<br><b>'+F(Math.round(b.kiingilio+b.hisa+pr.total-b.fine-b.loanBal))+'</b></div></div>';
+h+='<div class="C"><h3>💰 Michango Yangu TU - Huwezi Kuediti</h3>'+tbl(['Tarehe','Mwezi','Aina','Kiasi'],DB.contrib.filter(function(x){return x.mid===mid}).map(function(x){return '<tr><td>'+x.date+'</td><td>'+(MONTHS[MONTH_KEYS.indexOf(x.monthKey||mk(x.date))]||'?')+'</td><td>'+(x.ctype||'hisa')+'</td><td>'+F(x.amt)+'</td></tr>';}))+'</div>';
+h+='<div class="C"><h3>💸 Mikopo Yangu TU</h3>'+tbl(['Tarehe','Mkopo','Jumla Kulipa','Baki','Hali'],DB.loans.filter(function(x){return x.mid===mid}).map(function(x){var paid=0;DB.repay.forEach(function(r){if(r.loanId===x.id) paid+=Number(r.amt);});return '<tr><td>'+x.date+'</td><td>'+F(x.amt)+'</td><td>'+F(x.totalDue)+'</td><td>'+F(x.totalDue-paid)+'</td><td>'+x.status+'</td></tr>';}))+'</div>';
+h+='<div class="C"><h3>💵 Marejesho Yangu TU</h3>'+tbl(['Tarehe','Kiasi'],DB.repay.filter(function(x){return x.mid===mid}).map(function(x){return '<tr><td>'+x.date+'</td><td>'+F(x.amt)+'</td></tr>';}))+'</div>';
+h+='<div class="C"><h3>⚠ Fine Zangu</h3>'+tbl(['Tarehe','Kiasi','Sababu'],DB.fines.filter(function(x){return x.mid===mid}).map(function(x){return '<tr><td>'+x.date+'</td><td>'+F(x.amt)+'</td><td>'+esc(x.reason||'')+'</td></tr>';}))+'</div>';
+}
+if(p==='katiba'){ h='<div class="C"><h3>📜 KATIBA YA SOLIDARITY</h3><button class="G" onclick="window.print()">🖨 PRINT KATIBA</button></div><div class="C"><div class="katiba">'+esc(KATIBA_TXT)+'</div></div>'; }
+if(p==='dash'){
+h='<div class="flex"><div class="C">👥 Wanachama<br><b>'+DB.members.length+'</b></div><div class="C">💰 Hisa<br><b>'+F(t.hisa)+'</b></div><div class="C">🎟 Kiingilio (mwaka huu)<br><b>'+F(t.kiingilio)+'</b></div><div class="C">🤝 Mfuko<br><b>'+F(t.mfuko)+'</b></div><div class="C">💸 Mikopo<br><b>'+F(t.loan)+'</b></div><div class="C">💵 Marejesho<br><b>'+F(t.paid)+'</b></div><div class="C">⚠ Fine<br><b>'+F(t.fine)+'</b></div><div class="C">➖ Matumizi<br><b>'+F(t.exp)+'</b></div><div class="C">💰 Cash<br><b>'+F(t.cash)+'</b></div></div><div class="C"><button class="G" onclick="exportBalanceExcel()">📥 EXPORT EXCEL - BALANCE</button> <button class="B" onclick="exportTableExcel()">📥 EXPORT EXCEL - TABLE</button></div><div class="C"><h3>Wanachama - A-Z</h3>'+tbl(['Jina','Kiingilio','Hisa','Mfuko','Mkopo Baki','Balance','View'],sortedMembers().map(function(m){var b=bal(m.id);return '<tr><td>'+esc(m.name)+'</td><td>'+(b.kiingilio>=100000?'✅ '+F(b.kiingilio):'❌ '+F(b.kiingilio))+'</td><td>'+F(b.hisa)+'</td><td>'+F(b.mfuko)+'</td><td>'+F(b.loanBal)+'</td><td><b>'+F(b.total)+'</b></td><td><button class="B" onclick="viewMember('+m.id+')">👁</button></td></tr>';}))+'</div>';
+}
+if(p==='members'){
+h='<div class="C"><h3>👥 Ingiza Mwanachama</h3><input id="mName" placeholder="Jina Kamili"><input id="mPhone" placeholder="Simu"><input id="mNida" placeholder="NIDA (hiari)"><label><b>Chagua Jamii - Jamii uliyoiongeza kwenye JAMII itaonekana hapa:</b></label><select id="mCat">'+DB.cats.map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+' - '+F(c.monthly||0)+'/mwezi</option>';}).join('')+'</select><input id="mJoin" type="date" value="'+today()+'"><button class="G" onclick="addMember()">➕ WEKA / BADILISHA</button></div><div class="C">'+tbl(['#','Jina','Simu','Jamii','Kiingilio','Hisa','Balance','View','Edit','Futa'],sortedMembers().map(function(m,i){var b=bal(m.id);var c=DB.cats.find(function(x){return x.id===m.catId;});return '<tr><td>'+(i+1)+'</td><td>'+esc(m.name)+'</td><td>'+esc(m.phone||'')+'</td><td>'+esc(c?c.name:'-')+'</td><td>'+(b.kiingilio>=100000?'✅':'❌ '+F(b.kiingilio))+'</td><td>'+F(b.hisa)+'</td><td><b>'+F(b.total)+'</b></td><td><button class="B" onclick="viewMember('+m.id+')">👁</button></td><td><button class="Y" onclick="editMember('+m.id+')">✏️</button></td><td><button class="R" onclick="delMember('+m.id+')">🗑</button></td></tr>';}))+'</div><div id="memberViewArea"></div>';
+}
+/* ===== JAMII - INANYAMBULISHA JAMII TU KWA MIEZI YOTE 12 - HAKUNA HISA ===== */
+if(p==='cats'){
+h='<div class="C"><h3>🏷 Jamii ya Mwanachama</h3><p>Ongeza Jamii mpya hapa, itaonekana mara moja hapa chini pamoja na Table yake ya Miezi - <b>Jamii tu kwa miezi yote 12, hakuna Hisa.</b> Watu uliowaweka tayari kwenye Wanachama, wataletwa hapa otomatiki.</p><input id="catName" placeholder="Jina la Jamii - mfano Mwanzilishi"><input id="catDesc" placeholder="Maelezo - mfano Hisa 50000 + Mfuko 10000"><input id="catMonthly" type="number" placeholder="Mchango wa Kila Mwezi - mfano 50000"><button class="G" onclick="addCat()">➕ WEKA JAMII</button> <button class="Y" onclick="resetCats()">🔄 RUDISHA JAMII YA ZAMANI</button></div>';
+h+='<div class="C"><h3>Jamii Zote - Jumla: '+DB.cats.length+' | Wanachama Wote: '+DB.members.length+'</h3>'+tbl(['Jamii','Maelezo','Mchango/Mwezi','Wanachama','Edit','Futa'],DB.cats.map(function(c){var cnt=DB.members.filter(function(m){return m.catId===c.id;}).length;return '<tr><td><b>'+esc(c.name)+'</b></td><td>'+esc(c.desc||'')+'</td><td>'+F(c.monthly||0)+'</td><td><b>'+cnt+'</b></td><td><button class="Y" onclick="editCat('+c.id+')">✏️</button></td><td><button class="R" onclick="delCat('+c.id+')">🗑</button></td></tr>';}))+'</div>';
+DB.cats.forEach(function(c){
+  var watu = sortedMembers().filter(function(m){ return m.catId===c.id; });
+  h+='<div class="C" style="overflow:auto;border:2px solid #0f766e"><h3>🏷 '+esc(c.name)+' - '+F(c.monthly||0)+'/mwezi - Wanachama: '+watu.length+' - FY '+DB.fy+'</h3><p>'+esc(c.desc||'')+'</p>';
+  h+='<button class="G" onclick="exportJamiiTableExcel('+c.id+')">📥 EXPORT EXCEL - '+esc(c.name)+'</button> <button class="B" onclick="window.print()">🖨 PRINT</button>';
+  if(watu.length===0){ h+='<p style="color:#999">Hakuna mwanachama kwenye Jamii hii bado. Nenda Wanachama, chagua hii Jamii, weka mtu.</p>'; }
+  else {
+    var hdr='<tr><th>Mwanachama</th><th>Kiingilio</th>';
+    MONTHS.forEach(function(mo){ hdr+='<th>'+mo+' - Jamii</th>'; });
+    hdr+='<th>Jumla ya Jamii (Miezi 12)</th><th>Mfuko</th><th>Fine</th><th>Balance</th></tr>';
+    var rows=watu.map(function(m){
+      var b=bal(m.id);
+      var r='<tr><td><b>'+esc(m.name)+'</b></td><td>'+(b.kiingilio>=100000?'✅':'❌ '+F(b.kiingilio))+'</td>';
+      MONTHS.forEach(function(mo){ r+='<td>'+esc(c.name)+'<br><small>'+F(c.monthly||0)+'</small></td>'; });
+      var jumlaJamii=(c.monthly||0)*12;
+      r+='<td><b>'+F(jumlaJamii)+'</b></td><td>'+F(b.mfuko)+'</td><td>'+F(b.fine)+'</td><td><b>'+F(b.total)+'</b></td></tr>';
+      return r;
+    }).join('');
+    h+='<table>'+hdr+rows+'</table>';
+  }
+  h+='</div>';
+});
+}
+if(p==='contrib'){
+var allC=DB.contrib.slice().reverse();
+var totalPages=Math.max(1,Math.ceil(allC.length/CONTRIB_PER_PAGE));
+if(CONTRIB_PAGE>totalPages) CONTRIB_PAGE=totalPages; if(CONTRIB_PAGE<1) CONTRIB_PAGE=1;
+var start=(CONTRIB_PAGE-1)*CONTRIB_PER_PAGE;
+var pageItems=allC.slice(start,start+CONTRIB_PER_PAGE);
+h='<div class="C"><h3>💰 Mchango - Chagua Aina + Mwezi</h3><select id="cMember" onchange="autoCat()">'+sortedMembers().map(function(m){var b=bal(m.id);return '<option value="'+m.id+'">'+esc(m.name)+' - Kiingilio: '+(b.kiingilio>=100000?'✅':'❌')+'</option>';}).join('')+'</select><div id="autoCatInfo" style="background:#e0f2fe;padding:8px;border-radius:8px;font-size:13px">Chagua mwanachama - jamii na kiingilio vitajijaza hapa</div><label style="font-weight:bold">Aina ya Mchango:</label><select id="cType" onchange="autoCat()"><option value="hisa">💰 HISA - 20,000 / mwezi</option><option value="mfuko">🤝 MFUKO WA JAMII - 10,000 / mwezi</option><option value="kiingilio">🎟 KIINGILIO - 100,000 mara moja kwa mwaka huu</option></select><label style="font-weight:bold">Mchango ni wa mwezi gani?</label><select id="cMonth">'+MONTHS.map(function(mo,i){return '<option value="'+MONTH_KEYS[i]+'">'+mo+'</option>';}).join('')+'</select><input id="cDate" type="date" value="'+today()+'"><input id="cAmt" type="number" placeholder="Kiasi"><input id="cNote" placeholder="Maelezo"><button class="G" onclick="addContrib()">💰 WEKA MCHANGO</button> <button class="Y" onclick="cancelEditContrib()" id="cancelEditBtn" style="display:'+(_editContribId?'inline-block':'none')+'">❌ GHAIRI EDIT</button><p id="editInfo" style="color:#b45309;font-weight:bold">'+(_editContribId?'✏️ Unabadilisha muamala uliochaguliwa - ukibonyeza WEKA, utabadilika, hautaongezeka mpya.':'')+'</p></div>';
+h+='<div class="C"><p><b>Ukurasa '+CONTRIB_PAGE+' / '+totalPages+'</b> - Jumla miamala: '+allC.length+' - Kila ukurasa: '+CONTRIB_PER_PAGE+'</p><button class="B" onclick="changeContribPage(-1)">⬅ NYUMA</button> <button class="B" onclick="changeContribPage(1)">M BELE ➡</button> <select onchange="CONTRIB_PAGE=Number(this.value);show(\'contrib\')">'+Array.from({length:totalPages},function(_,i){return '<option value="'+(i+1)+'" '+(i+1===CONTRIB_PAGE?'selected':'')+'>Ukurasa '+(i+1)+'</option>';}).join('')+'</select></div>';
+h+='<div class="C">'+tbl(['Tarehe','Mwezi','Mwanachama','Aina','Kiasi','Maelezo','Edit','Futa'],pageItems.map(function(x){var m=mem(x.mid);return '<tr><td>'+x.date+'</td><td>'+(MONTHS[MONTH_KEYS.indexOf(x.monthKey||mk(x.date))]||'?')+'</td><td>'+esc(m.name)+'</td><td>'+(x.ctype||'hisa')+'</td><td>'+F(x.amt)+'</td><td>'+esc(x.note||'')+'</td><td><button class="Y" onclick="editContrib('+x.id+')">✏️ Edit</button></td><td><button class="R" onclick="delContrib('+x.id+')">🗑</button></td></tr>';}))+'</div>';
+}
+if(p==='contribTable'){
+h='<div class="C"><h3>📊 TABLE - MWAKA MZIMA Okt-Sep - FY '+DB.fy+'</h3><label>Badilisha FY:</label><input id="fyInput" value="'+DB.fy+'"><button class="B" onclick="changeFY()">BADILISHA FY</button> <button class="G" onclick="exportTableExcel()">📥 EXPORT EXCEL</button> <button class="G" onclick="window.print()">🖨 PRINT</button></div>';
+var hdr='<tr><th>Mwanachama</th><th>Kiingilio</th>'; MONTHS.forEach(function(mo){ hdr+='<th>'+mo+' Hisa</th>'; }); hdr+='<th>Jumla Hisa</th><th>Mfuko</th><th>Fine AUTO</th><th>Balance</th></tr>';
+var rows=sortedMembers().map(function(m){ var b=bal(m.id); var r='<tr><td>'+esc(m.name)+'</td><td>'+(b.kiingilio>=100000?'✅':'❌')+'</td>'; var tot=0; MONTH_KEYS.forEach(function(k){ var s=0; DB.contrib.forEach(function(x){ if(x.mid===m.id && (x.monthKey||mk(x.date))===k && (x.ctype||'hisa')==='hisa' && (!x.fy || x.fy===DB.fy)) s+=Number(x.amt); }); tot+=s; r+='<td>'+(s?F(s):'-')+'</td>'; }); r+='<td><b>'+F(tot)+'</b></td><td>'+F(b.mfuko)+'</td><td>'+F(b.fine)+'</td><td><b>'+F(b.total)+'</b></td></tr>'; return r; }).join('');
+h+='<div class="C" style="overflow:auto"><table>'+hdr+rows+'</table></div>';
+}
+if(p==='loans'){
+h='<div class="C"><h3>💸 Mikopo - Riba 10% ya Salio, Mara 2 ya Hisa, Mdhamini lazima</h3><select id="lMember">'+sortedMembers().map(function(m){var b=bal(m.id);return '<option value="'+m.id+'">'+esc(m.name)+' - Hisa: '+F(b.hisa)+' - Max: '+F(b.hisa*2)+'</option>';}).join('')+'</select><input id="lAmt" type="number" placeholder="Kiasi cha Mkopo"><input id="lRate" type="number" placeholder="Riba % - 10" value="10"><input id="lDate" type="date" value="'+today()+'"><input id="lDue" type="date"><input id="lGuarantor" placeholder="Mdhamini"><input id="lFormFee" type="number" value="1000"><input id="lNote" placeholder="Maelezo"><button class="G" onclick="addLoan()">💸 TOA MKOPO</button></div><div class="C">'+tbl(['Tarehe','Mwanachama','Mkopo','Faida (Riba)','Jumla Kulipa','Amelipa','Baki','Mdhamini','Hali','Futa'],DB.loans.map(function(x){var m=mem(x.mid);var paid=0;DB.repay.forEach(function(r){if(r.loanId===x.id) paid+=Number(r.amt);});return '<tr><td>'+x.date+'</td><td>'+esc(m.name)+'</td><td>'+F(x.amt)+'</td><td>'+F(x.totalDue-x.amt)+'</td><td>'+F(x.totalDue)+'</td><td>'+F(paid)+'</td><td>'+F(x.totalDue-paid)+'</td><td>'+esc(x.guarantor||'')+'</td><td>'+x.status+'</td><td><button class="R" onclick="delLoan('+x.id+')">🗑</button></td></tr>';}))+'</div>';
+}
+if(p==='repay'){
+h='<div class="C"><h3>💵 Marejesho - Lipa Kidogo Kidogo</h3><select id="rLoan">'+DB.loans.filter(function(x){return x.status!=='Imelipwa';}).map(function(x){var m=mem(x.mid);var paid=0;DB.repay.forEach(function(r){if(r.loanId===x.id) paid+=Number(r.amt);});return '<option value="'+x.id+'">'+esc(m.name)+' - Baki: '+F(x.totalDue-paid)+' - Due: '+(x.dueDate||'-')+'</option>';}).join('')+'</select><input id="rAmt" type="number" placeholder="Kiasi Anacholipa Sasa"><input id="rDate" type="date" value="'+today()+'"><button class="G" onclick="lipaKidogo()">💵 LIPA KIDOGO</button></div><div class="C">'+tbl(['Tarehe','Mwanachama','Kiasi'],DB.repay.slice(-30).reverse().map(function(x){return '<tr><td>'+x.date+'</td><td>'+esc(mem(x.mid).name)+'</td><td>'+F(x.amt)+'</td></tr>';}))+'</div>';
+}
+if(p==='fines'){
+h='<div class="C" style="background:#fef3c7"><h4>⚙️ Tarehe ya AUTO FINE - Badilisha Mwenyewe</h4><p>Tarehe hii ndiyo mfumo utatumia kuangalia kama Fine ya mwisho wa mwezi imefika. Haitabadilika yenyewe ukitoka na kuingia hadi ubadilishe mwenyewe.</p><input id="autoFineDateInput" type="date" value="'+(DB.autoFineDate||today())+'"><button class="Y" onclick="saveAutoFineDate()">✅ HIFADHI TAREHE HII</button><p>Tarehe ya sasa ya AUTO FINE: <b>'+(DB.autoFineDate||today())+'</b></p></div>';
+h+='<div class="C"><h3>⚠ Fine - AUTO + Manual</h3><select id="fMember">'+sortedMembers().map(function(m){return '<option value="'+m.id+'">'+esc(m.name)+'</option>';}).join('')+'</select><input id="fAmt" type="number" placeholder="Kiasi - Mchango 5000, Mkopo 10% ya baki"><input id="fReason" placeholder="Sababu"><input id="fDate" type="date" value="'+today()+'"><label><input type="checkbox" id="fPending" style="width:auto"> ⏰ Weka Fine MWISHO WA MWEZI (AUTO)</label><br><input id="fDueDate" type="date" value="'+today()+'"><button class="G" onclick="addFine()">⚠ WEKA FINE</button></div><div class="C"><h4>⏰ Zinazosubiri</h4>'+tbl(['Mwanachama','Kiasi','Sababu','Tarehe','Futa'],DB.pendingFines.map(function(x){return '<tr><td>'+esc(mem(x.mid).name)+'</td><td>'+F(x.amt)+'</td><td>'+esc(x.reason||'')+'</td><td>'+x.dueDate+'</td><td><button class="R" onclick="delPendingFine('+x.id+')">🗑</button></td></tr>';}))+'</div><div class="C"><h4>⚠ Zilizowekwa</h4>'+tbl(['Tarehe','Mwanachama','Kiasi','Sababu','Futa'],DB.fines.map(function(x){return '<tr><td>'+x.date+'</td><td>'+esc(mem(x.mid).name)+'</td><td>'+F(x.amt)+'</td><td>'+esc(x.reason||'')+'</td><td><button class="R" onclick="delFine('+x.id+')">🗑</button></td></tr>';}))+'</div>';
+}
+if(p==='exp'){
+h='<div class="C"><h3>➖ Matumizi</h3><input id="eDesc" placeholder="Matumizi ya nini?"><input id="eAmt" type="number" placeholder="Kiasi"><input id="eDate" type="date" value="'+today()+'"><button class="G" onclick="addExp()">WEKA MATUMIZI</button></div><div class="C">'+tbl(['Tarehe','Maelezo','Kiasi','Futa'],DB.exp.map(function(x){return '<tr><td>'+x.date+'</td><td>'+esc(x.desc)+'</td><td>'+F(x.amt)+'</td><td><button class="R" onclick="delExp('+x.id+')">🗑</button></td></tr>';}))+'</div>';
+}
+if(p==='formInc'){
+h='<div class="C"><h3>➕ Mapato ya Form - 1,000</h3><input id="fiDesc" placeholder="Form ya nini?"><input id="fiAmt" type="number" placeholder="Kiasi - 1000"><input id="fiMember" placeholder="Aliyelipa"><input id="fiDate" type="date" value="'+today()+'"><button class="G" onclick="addFormInc()">WEKA MAPATO</button></div><div class="C">'+tbl(['Tarehe','Maelezo','Aliyelipa','Kiasi','Futa'],DB.formInc.map(function(x){return '<tr><td>'+x.date+'</td><td>'+esc(x.desc)+'</td><td>'+esc(x.member||'')+'</td><td>'+F(x.amt)+'</td><td><button class="R" onclick="delFormInc('+x.id+')">🗑</button></td></tr>';}))+'</div>';
+}
+if(p==='balance'){
+var cp=calcProfit();
+h='<div class="C"><h3>⚖ Balance - Kila Mtu + Faida - A-Z</h3><p>Faida Jumla ya Mikopo: <b>'+F(cp.totalProfit)+'</b> | Kila mtu anapata sehemu ya 50% ya faida zote: <b>'+F(Math.round(cp.share))+'</b></p><button class="G" onclick="exportBalanceExcel()">📥 EXPORT EXCEL - BALANCE + FAIDA</button></div><div class="C">'+tbl(['Mwanachama','Kiingilio','Hisa Jumla','Mfuko','Fine','Mkopo Baki','Faida Yake 50%','Faida ya Wote','Faida Jumla','Jumla ya Kupata','View'],sortedMembers().map(function(m){var b=bal(m.id); var pr=cp.res[m.id]||{own:0,share:0,total:0}; var jumla=b.kiingilio+b.hisa+pr.total-b.fine-b.loanBal; return '<tr><td>'+esc(m.name)+'</td><td>'+F(b.kiingilio)+'</td><td>'+F(b.hisa)+'</td><td>'+F(b.mfuko)+'</td><td>'+F(b.fine)+'</td><td>'+F(b.loanBal)+'</td><td>'+F(Math.round(pr.own))+'</td><td>'+F(Math.round(pr.share))+'</td><td><b>'+F(Math.round(pr.total))+'</b></td><td><b>'+F(Math.round(jumla))+'</b></td><td><button class="B" onclick="viewMember('+m.id+')">👁</button></td></tr>';}))+'</div><div id="memberViewArea"></div>';
+}
+if(p==='mgawanyo'){
+var cp2=calcProfit(); var totFine=0; DB.fines.forEach(function(x){ totFine+=Number(x.amt); }); var fineShare=DB.members.length? totFine/DB.members.length : 0;
+h='<div class="C"><h3>🎁 MGAWANYO MWISHO WA MWAKA - FY '+DB.fy+'</h3><p><b>Kanuni ya Katiba:</b><br>1. Hisa + Kiingilio - kila mtu anapata alivyochangia<br>2. Faida ya Mkopo: 50% kwa mkopaji, 50% inagawanywa kwa wote (akiwemo mkopaji)<br>3. Faini: zinagawanywa kwa wote sawa sawa</p><p>Faida Jumla: <b>'+F(cp2.totalProfit)+'</b> | Faini Jumla: <b>'+F(totFine)+'</b> | Faini kwa kila mtu: <b>'+F(Math.round(fineShare))+'</b></p><button class="G" onclick="exportBalanceExcel()">📥 EXPORT EXCEL - MGAWANYO</button> <button class="G" onclick="window.print()">🖨 PRINT</button></div><div class="C">'+tbl(['Mwanachama','Kiingilio','Hisa Jumla','Faida 50% Yake','Faida ya Wote','Faini (Sehemu Yake)','Jumla ya Kupata Mwisho'],sortedMembers().map(function(m){var b=bal(m.id); var pr=cp2.res[m.id]||{own:0,share:0,total:0}; var jumla=b.kiingilio+b.hisa+pr.total+fineShare; return '<tr><td>'+esc(m.name)+'</td><td>'+F(b.kiingilio)+'</td><td>'+F(b.hisa)+'</td><td>'+F(Math.round(pr.own))+'</td><td>'+F(Math.round(pr.share))+'</td><td>'+F(Math.round(fineShare))+'</td><td><b>'+F(Math.round(jumla))+'</b></td></tr>';}))+'</div>';
+}
+if(p==='users'){
+h='<div class="C"><h3>👥 Multi User - Viongozi + Wanachama</h3><p><b>Mwanachama</b> - Chagua mwanachama hapa chini, atapewa Username/Password, ataona taarifa zake tu, ataedit Jina/Simu/NIDA tu.</p><input id="nuName" placeholder="Jina Kamili"><input id="nuUser" placeholder="Username"><input id="nuPass" placeholder="Password"><select id="nuRole"><option>Mhasibu</option><option>Katibu</option><option>Mwenyekiti</option><option>Admin</option><option value="Mwanachama">Mwanachama - Anaona zake tu</option></select><label>Unganisha na Mwanachama gani? (Kwa Role ya Mwanachama tu)</label><select id="nuMemberLink"><option value="">-- Chagua Mwanachama --</option>'+sortedMembers().map(function(m){return '<option value="'+m.id+'">'+esc(m.name)+'</option>';}).join('')+'</select><button class="G" onclick="addUser()">ONGEZA USER</button></div><div class="C">'+tbl(['Jina','Username','Role','Ameunganishwa na'],DB.users.map(function(u){return '<tr><td>'+esc(u.name)+'</td><td>'+u.u+'</td><td>'+u.role+'</td><td>'+(u.memberId?esc(mem(u.memberId).name):'-')+'</td></tr>';}))+'</div>';
+}
+document.getElementById('app').innerHTML=h;
+if(p==='contrib'){ setTimeout(function(){ autoCat(); },100); }
+}
+
+/* ============ SEHEMU 6: WANACHAMA / JAMII / MICHANGO ============ */
+function autoCat(){
+var mid=Number(val('cMember')); if(!mid) return;
+var m=mem(mid); var c=DB.cats.find(function(x){return x.id===m.catId;}); var b=bal(mid);
+var el=document.getElementById('autoCatInfo');
+if(el) el.innerHTML='👤 <b>'+esc(m.name)+'</b> | Jamii: '+(c?esc(c.name):'-')+' | Kiingilio mwaka huu '+DB.fy+': '+(b.kiingilio>=100000?'✅ 100,000':'❌ Bado - weka Kiingilio kwanza');
+var ct=val('cType');
+if(ct==='hisa') document.getElementById('cAmt').value=20000;
+if(ct==='mfuko') document.getElementById('cAmt').value=10000;
+if(ct==='kiingilio') document.getElementById('cAmt').value=100000;
+}
+function addMember(){
+var n=val('mName'); if(!n){ alert('Weka Jina'); return; }
+var selCat = Number(val('mCat')) || (DB.cats[0]?DB.cats[0].id:1);
+if(window._editMemberId){ var m=DB.members.find(function(x){ return x.id===window._editMemberId; }); if(m){ m.name=n; m.phone=val('mPhone'); m.nida=val('mNida'); m.catId=selCat; m.joinDate=val('mJoin')||today(); } window._editMemberId=null; save(); show('members'); alert('Mwanachama amebadilishwa! Jamii: '+(DB.cats.find(function(x){return x.id===selCat})?DB.cats.find(function(x){return x.id===selCat}).name:'')); return; }
+var id=DB.nextId++; DB.members.push({id:id,name:n,phone:val('mPhone'),nida:val('mNida'),catId:selCat,joinDate:val('mJoin')||today()});
+save(); show('members'); alert('Mwanachama '+n+' ameongezwa! Jamii: '+(DB.cats.find(function(x){return x.id===selCat})?DB.cats.find(function(x){return x.id===selCat}).name:'')+' . Sasa mwekee KIINGILIO 100,000 kwanza.');
+}
+function editMember(id){ var m=DB.members.find(function(x){ return x.id===id; }); if(!m) return; window._editMemberId=id; show('members'); setTimeout(function(){ document.getElementById('mName').value=m.name; document.getElementById('mPhone').value=m.phone||''; document.getElementById('mNida').value=m.nida||''; var sel=document.getElementById('mCat'); if(sel) sel.value=m.catId; },200); }
+function delMember(id){ if(!confirm('Futa mwanachama huyu?')) return; DB.members=DB.members.filter(function(m){ return m.id!==id; }); save(); show('members'); }
+function addCat(){
+var n=val('catName'); if(!n){ alert('Weka Jina la Jamii kwanza!'); return; }
+var mo=num('catMonthly');
+if(!DB.cats) DB.cats=[];
+if(window._editCatId){
+var c=DB.cats.find(function(x){ return x.id===window._editCatId; });
+if(c){ c.name=n; c.desc=val('catDesc'); c.monthly=mo; }
+window._editCatId=null; save(); show('cats'); alert('✅ Jamii imebadilishwa: '+n);
+} else {
+var newId=Date.now();
+DB.cats.push({id:newId,name:n,desc:val('catDesc'),monthly:mo});
+save(); show('cats');
+alert('✅ Jamii mpya imeongezwa: '+n+' - '+F(mo)+'/mwezi\nSasa nenda kwenye WANACHAMA, utaiona kwenye kuchagua Jamii.');
+}
+}
+function resetCats(){
+if(!confirm('Rudisha Jamii ya zamani ya SOLIDARITY?')) return;
+DB.cats=[{id:1,name:'Mwanachama - SOLIDARITY',desc:'Hisa 20000 + Mfuko 10000',monthly:20000}];
+save(); show('cats');
+}
+function editCat(id){ var c=DB.cats.find(function(x){ return x.id===id; }); if(!c) return; window._editCatId=id; show('cats'); setTimeout(function(){ document.getElementById('catName').value=c.name; document.getElementById('catDesc').value=c.desc||''; document.getElementById('catMonthly').value=c.monthly||0; },200); }
+function delCat(id){ if(DB.members.some(function(m){ return m.catId===id; })){ alert('Jamii hii ina wanachama! Hamisha wanachama kwanza au futa wanachama hao.'); return; } DB.cats=DB.cats.filter(function(c){ return c.id!==id; }); save(); show('cats'); }
+function changeContribPage(d){ CONTRIB_PAGE+=d; if(CONTRIB_PAGE<1) CONTRIB_PAGE=1; show('contrib'); }
+function editContrib(id){
+var x=DB.contrib.find(function(c){return c.id===id}); if(!x) return; _editContribId=id;
+show('contrib');
+setTimeout(function(){ document.getElementById('cMember').value=x.mid; document.getElementById('cType').value=x.ctype||'hisa'; document.getElementById('cMonth').value=x.monthKey||mk(x.date); document.getElementById('cDate').value=x.date; document.getElementById('cAmt').value=x.amt; document.getElementById('cNote').value=x.note||''; document.getElementById('cancelEditBtn').style.display='inline-block'; document.getElementById('editInfo').innerText='✏️ Unabadilisha muamala wa '+mem(x.mid).name+' - '+F(x.amt)+' - ukibonyeza WEKA, utabadilika, hautaongezeka mpya.'; },150);
+}
+function cancelEditContrib(){ _editContribId=null; show('contrib'); }
+function addContrib(){
+var mid=Number(val('cMember')); var amt=num('cAmt'); var ctype=val('cType')||'hisa';
+if(!mid||!amt){ alert('Chagua mtu na kiasi'); return; }
+if(_editContribId){
+var old=DB.contrib.find(function(c){return c.id===_editContribId});
+if(old){ old.mid=mid; old.amt=amt; old.date=val('cDate')||today(); old.note=val('cNote'); old.monthKey=val('cMonth'); old.ctype=ctype; old.fy=DB.fy; _editContribId=null; save(); show('contrib'); alert('✅ Muamala umebadilishwa!'); return; }
+}
+var b=bal(mid);
+if(ctype==='kiingilio'){ if(b.kiingilio>=100000){ alert('❌ '+mem(mid).name+' TAYARI ameshalipa KIINGILIO 100,000 kwa mwaka huu '+DB.fy+'!'); return; } }
+else { if(b.kiingilio<100000){ alert('❌ '+mem(mid).name+' bado hajalipa KIINGILIO 100,000 kwa mwaka huu! Mwekee Kiingilio kwanza.'); return; } }
+DB.contrib.push({id:Date.now(),mid:mid,amt:amt,date:val('cDate')||today(),note:val('cNote'),monthKey:val('cMonth'),ctype:ctype,fy:DB.fy});
+save(); show('contrib');
+var nb=bal(mid); alert('✅ '+(ctype==='kiingilio'?'KIINGILIO':ctype==='mfuko'?'MFUKO':'HISA')+' '+F(amt)+' umewekwa kwa '+mem(mid).name+' - mwezi '+(MONTHS[MONTH_KEYS.indexOf(val('cMonth'))]||'')+'! Balance: '+F(nb.total));
+}
+function delContrib(id){ if(!confirm('Futa mchango huu?')) return; DB.contrib=DB.contrib.filter(function(x){ return x.id!==id; }); save(); show('contrib'); }
+function changeFY(){ var el=document.getElementById('fyInput'); var nf=el?el.value.trim():''; if(!nf){ alert('Weka FY mfano 2026/27'); return; } DB.fy=nf; save(); alert('✅ FY imebadilishwa kuwa '+nf+'!'); show('contribTable'); }
+function viewMember(mid){
+var m=mem(mid); var b=bal(mid); var cp=calcProfit(); var pr=cp.res[mid]||{own:0,share:0,total:0};
+var html='<div class="C" style="border:2px solid #0f766e"><h3>👁 '+esc(m.name)+' - Jumla ya Kupata: '+F(Math.round(b.kiingilio+b.hisa+pr.total-b.fine-b.loanBal))+'</h3><p>Kiingilio: '+F(b.kiingilio)+' | Hisa Jumla: '+F(b.hisa)+' | Mfuko: '+F(b.mfuko)+' | Fine: '+F(b.fine)+' | Mkopo Baki: '+F(b.loanBal)+'</p><p>Faida Yake 50%: '+F(Math.round(pr.own))+' | Faida ya Wote: '+F(Math.round(pr.share))+' | Faida Jumla: '+F(Math.round(pr.total))+'</p><h4>💰 Michango</h4>'+tbl(['Tarehe','Mwezi','Aina','Kiasi'],DB.contrib.filter(function(x){return x.mid===mid;}).map(function(x){return '<tr><td>'+x.date+'</td><td>'+(MONTHS[MONTH_KEYS.indexOf(x.monthKey||mk(x.date))]||'?')+'</td><td>'+(x.ctype||'hisa')+'</td><td>'+F(x.amt)+'</td></tr>';}))+'</div>';
+var el=document.getElementById('memberViewArea'); if(el){ el.innerHTML=html; el.scrollIntoView(); } else { alert(m.name+' - Hisa '+F(b.hisa)+' - Faida '+F(Math.round(pr.total))); }
+}
+function addLoan(){
+var mid=Number(val('lMember')); var amt=num('lAmt'); if(!mid||!amt){ alert('Chagua mtu na kiasi'); return; }
+var b=bal(mid); if(b.kiingilio<100000){ alert('Huyu bado hajalipa Kiingilio kwa mwaka huu!'); return; }
+if(amt>b.hisa*2){ alert('❌ Mkopo mkubwa! Max ni mara 2 ya Hisa = '+F(b.hisa*2)); return; }
+var rate=num('lRate')||10; var due=Math.round(amt*(1+rate/100));
+DB.loans.push({id:Date.now(),mid:mid,amt:amt,rate:rate,totalDue:due,date:val('lDate')||today(),dueDate:val('lDue')||'',guarantor:val('lGuarantor'),note:val('lNote'),status:'Hajalipa'});
+if(num('lFormFee')>0){ DB.formInc.push({id:Date.now()+1,desc:'Form ya Mkopo - '+mem(mid).name,amt:num('lFormFee'),member:mem(mid).name,date:today()}); }
+save(); show('loans'); alert('Mkopo umetolewa! Faida: '+F(due-amt)+' - Kulipa: '+F(due));
+}
+function delLoan(id){ if(!confirm('Futa mkopo huu?')) return; DB.loans=DB.loans.filter(function(x){ return x.id!==id; }); save(); show('loans'); }
+function lipaKidogo(){
+var lid=Number(val('rLoan')); var amt=num('rAmt'); if(!lid||!amt){ alert('Chagua mkopo na kiasi'); return; }
+var ln=DB.loans.find(function(x){ return x.id===lid; }); if(!ln) return;
+var paid=0; DB.repay.forEach(function(r){ if(r.loanId===lid) paid+=Number(r.amt); }); var baki=ln.totalDue-paid;
+var isLate=false; if(ln.dueDate && today()>ln.dueDate) isLate=true;
+DB.repay.push({id:Date.now(),loanId:lid,mid:ln.mid,amt:amt,date:val('rDate')||today()}); paid+=amt; var newBaki=Math.max(0,ln.totalDue-paid);
+if(isLate && newBaki>0){ var fineAmt=Math.round(newBaki*0.10); DB.fines.push({id:Date.now()+2,mid:ln.mid,amt:fineAmt,reason:'Fine 10% ya baki la mkopo - amelipa kidogo, baki '+F(newBaki)+' (Katiba)',date:val('rDate')||today()}); alert('✅ Amelipa '+F(amt)+'! Baki: '+F(newBaki)+'.\n⚠ Fine 10% = '+F(fineAmt)+' imewekwa!'); } else { alert('✅ Amelipa '+F(amt)+'! Baki: '+F(newBaki)); }
+if(paid>=ln.totalDue) ln.status='Imelipwa'; else ln.status='Analipa - Baki '+F(ln.totalDue-paid);
+save(); show('repay');
+}
+function addFine(){
+var mid=Number(val('fMember')); var amt=num('fAmt'); if(!mid||!amt){ alert('Chagua mtu na kiasi'); return; }
+var reason=val('fReason')||'Fine'; var isPending=document.getElementById('fPending') && document.getElementById('fPending').checked;
+if(isPending){ DB.pendingFines.push({id:Date.now(),mid:mid,amt:amt,reason:reason,dueDate:val('fDueDate')||today()}); save(); show('fines'); alert('⏰ Fine imewekwa kwenye orodha ya MWISHO WA MWEZI.'); }
+else { DB.fines.push({id:Date.now(),mid:mid,amt:amt,reason:reason,date:val('fDate')||today()}); save(); show('fines'); alert('Fine imewekwa SASA!'); }
+}
+function delFine(id){ DB.fines=DB.fines.filter(function(x){ return x.id!==id; }); save(); show('fines'); }
+function delPendingFine(id){ DB.pendingFines=DB.pendingFines.filter(function(x){ return x.id!==id; }); save(); show('fines'); }
+function addExp(){ var amt=num('eAmt'); if(!amt){ alert('Weka kiasi'); return; } DB.exp.push({id:Date.now(),desc:val('eDesc'),amt:amt,date:val('eDate')||today()}); save(); show('exp'); }
+function delExp(id){ DB.exp=DB.exp.filter(function(x){ return x.id!==id; }); save(); show('exp'); }
+function addFormInc(){ var amt=num('fiAmt'); if(!amt){ alert('Weka kiasi'); return; } DB.formInc.push({id:Date.now(),desc:val('fiDesc'),amt:amt,member:val('fiMember'),date:val('fiDate')||today()}); save(); show('formInc'); }
+function delFormInc(id){ DB.formInc=DB.formInc.filter(function(x){ return x.id!==id; }); save(); show('formInc'); }
+function addUser(){
+var nm=val('nuName'),u=val('nuUser').toLowerCase(),p=val('nuPass');
+if(!nm||!u||!p){ alert('Jaza zote'); return; }
+var link=Number(val('nuMemberLink')||0);
+var role=val('nuRole');
+if(role==='Mwanachama' && !link){ alert('⚠ Kwa Role ya Mwanachama, lazima uchague Mwanachama wa kumunganisha!'); return; }
+DB.users.push({u:u,p:p,role:role,name:nm,memberId:link||null});
+save(); show('users'); alert('User '+nm+' ameongezwa!'+(link?' - Ameunganishwa na '+mem(link).name+', ataona zake tu.':''));
+}
+function updateMyInfo(){
+var m=DB.members.find(function(x){return x.id===CUR.memberId}); if(!m) return;
+m.name=val('myName'); m.phone=val('myPhone'); m.nida=val('myNida');
+CUR.name=m.name; save(); show('myAccount'); alert('✅ Taarifa zako zimebadilishwa! Jina, Simu na NIDA tu.');
+}
+function downloadBackup(){ var blob=new Blob([JSON.stringify(DB)],{type:'application/json'}); var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='MKOBA-V2-BACKUP.json'; a.click(); }
+</script>
+</body>
+</html>
